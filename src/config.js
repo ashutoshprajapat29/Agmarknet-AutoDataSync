@@ -6,8 +6,7 @@
  */
 
 /**
- * Core Northern & Central Agricultural States (Primary automated sync target: 10 states/UTs)
- * 8 Core States + Delhi
+ * Priority Agricultural States (Primary automated sync target: 10 top SEO/agri states)
  */
 const CORE_NORTHERN_STATES = [
   { id: 19, name: "Madhya Pradesh" },
@@ -18,7 +17,8 @@ const CORE_NORTHERN_STATES = [
   { id: 5,  name: "Bihar" },
   { id: 11, name: "Gujarat" },
   { id: 20, name: "Maharashtra" },
-  { id: 25, name: "Delhi" },
+  { id: 16, name: "Karnataka" },
+  { id: 17, name: "Kerala" },
 ];
 
 /**
