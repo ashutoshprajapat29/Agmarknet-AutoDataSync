@@ -2,23 +2,19 @@ name: Agmarknet Mandi Sync
 
 on:
   schedule:
-    # -- Daily Checkpoints in IST (Compensated for GitHub Actions ~5h queue latency) --
-    # Early Morning Wave A: 06:48 AM IST (01:18 UTC) -> Actually executes ~12:00 PM - 12:30 PM IST (Midday arrivals)
+    # -- Daily Checkpoints in IST (Calibrated for ~7.7h-9.3h GitHub Actions cron queue latency) --
+    # Wave 1: 06:48 AM IST (01:18 UTC) -> Executes ~02:00 PM - 03:00 PM IST (Midday arrivals)
     - cron: '18 1 * * *'
-    # Early Morning Wave B: 07:48 AM IST (02:18 UTC) -> Actually executes ~01:00 PM - 01:30 PM IST (Lunchtime auctions)
+    # Wave 2: 07:48 AM IST (02:18 UTC) -> Executes ~04:00 PM - 05:00 PM IST (Afternoon active auctions)
     - cron: '18 2 * * *'
-    # Wave 1: 10:53 AM IST (05:23 UTC) -> Actually executes ~04:15 PM - 04:45 PM IST (Afternoon active auctions)
-    - cron: '23 5 * * *'
-    # Wave 2: 12:45 PM IST (07:15 UTC) -> Actually executes ~06:40 PM - 07:40 PM IST (Evening closing rates)
-    - cron: '15 7 * * *'
-    # Wave 3: 03:40 PM IST (10:10 UTC) -> Actually executes ~09:20 PM - 10:15 PM IST (Night returns consolidation)
-    - cron: '10 10 * * *'
-    # Wave 4: 06:18 PM IST (12:48 UTC) -> Actually executes ~11:50 PM - 12:20 AM IST (Midnight wrap-up)
-    - cron: '48 12 * * *'
-    # Wave 5: 08:18 PM IST (14:48 UTC) -> Actually executes ~01:10 AM - 01:40 AM IST (Late night returns freeze)
-    - cron: '48 14 * * *'
-    # Wave 6: 11:18 PM IST (17:48 UTC) -> Actually executes ~02:30 AM - 03:26 AM IST (Final EOD Sync & Freeze)
-    - cron: '48 17 * * *'
+    # Wave 3: 08:52 AM IST (03:22 UTC) -> Executes ~05:00 PM - 06:00 PM IST (5 PM mandi upload peak)
+    - cron: '22 3 * * *'
+    # Wave 4: 09:34 AM IST (04:04 UTC) -> Executes ~06:00 PM - 07:00 PM IST (Evening auctions)
+    - cron: '4 4 * * *'
+    # Wave 5: 11:12 AM IST (05:42 UTC) -> Executes ~08:00 PM - 09:00 PM IST (Night returns consolidation)
+    - cron: '42 5 * * *'
+    # Wave 6: 08:42 PM IST (15:12 UTC) -> Executes ~04:00 AM - 04:45 AM IST (+1d) [Post-8:30 PM safe if on time; <6 AM rollover fetches previous day EOD]
+    - cron: '12 15 * * *'
 
   workflow_dispatch:
     inputs:

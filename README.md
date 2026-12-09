@@ -27,22 +27,22 @@ KhetiQ Web & Android App
 
 ## Sync Schedule (IST)
 
-The workflow runs **6 times daily** at strategic APMC mandi trading checkpoints (optimized with off-peak minute offsets to ensure reliable GitHub Actions execution):
+The workflow runs **6 times daily** (with UTC cron triggers offset by ~7.7–9.3h to compensate for GitHub Actions cron queue latency so runs land during peak APMC upload windows in IST):
 
-| Sync Window | UTC Cron | IST Time | APMC Phase / Purpose |
-| :--- | :--- | :--- | :--- |
-| **Wave 1** | `23 5 * * *` | **10:53 AM IST** | Early morning arrivals & opening prices |
-| **Wave 2** | `15 7 * * *` | **12:45 PM IST** | Morning auctions & early arrivals |
-| **Wave 3** | `10 10 * * *` | **03:40 PM IST** | Afternoon active trading sessions |
-| **Wave 4** | `48 12 * * *` | **06:18 PM IST** | Evening auction closing rates |
-| **Wave 5** | `48 14 * * *` | **08:18 PM IST** | Rural night returns & consolidation |
-| **Wave 6** | `48 17 * * *` | **11:18 PM IST** | Final EOD reconciliation & freeze |
+| Sync Window | UTC Cron | Cron Time (IST) | Expected Execution (IST) | APMC Phase / Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| **Wave 1** | `18 1 * * *` | `06:48 AM IST` | **~02:00 – 03:00 PM IST** | Midday arrivals & early prices |
+| **Wave 2** | `18 2 * * *` | `07:48 AM IST` | **~04:00 – 05:00 PM IST** | Afternoon active auctions |
+| **Wave 3** | `22 3 * * *` | `08:52 AM IST` | **~05:00 – 06:00 PM IST** | 5 PM mandi data upload peak |
+| **Wave 4** | `4 4 * * *` | `09:34 AM IST` | **~06:00 – 07:00 PM IST** | Evening auction closing rates |
+| **Wave 5** | `42 5 * * *` | `11:12 AM IST` | **~08:00 – 09:00 PM IST** | Night returns & consolidation |
+| **Wave 6** | `12 15 * * *` | `08:42 PM IST` | **~04:00 – 04:45 AM IST (+1d)** | Final EOD reconciliation & freeze (after 8:30 PM if on time; <6 AM rollover fetches previous day) |
 
 ---
 
 ## Covered Priority States
 
-By default, the engine covers the core northern and central agricultural belt:
+By default, the engine covers the top 10 core agricultural states:
 1. Madhya Pradesh (id: 19)
 2. Uttar Pradesh (id: 34)
 3. Rajasthan (id: 29)
@@ -51,7 +51,8 @@ By default, the engine covers the core northern and central agricultural belt:
 6. Bihar (id: 5)
 7. Gujarat (id: 11)
 8. Maharashtra (id: 20)
-9. Delhi (id: 25)
+9. Karnataka (id: 16)
+10. Kerala (id: 17)
 
 *(Any state or all 33 Indian states can be targeted on demand via manual trigger).*
 
