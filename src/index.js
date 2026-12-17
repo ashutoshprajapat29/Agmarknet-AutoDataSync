@@ -124,7 +124,14 @@ async function main() {
 
     for (const stateObj of targetStates) {
       process.stdout.write(`   📡 [${stateObj.name.padEnd(16)}] Fetching... `);
-      const stateRows = await fetchStatePrices(stateObj, dateStr, marketToDistrict, ai);
+      let stateRows;
+      try {
+        stateRows = await fetchStatePrices(stateObj, dateStr, marketToDistrict, ai);
+      } catch (fetchErr) {
+        console.warn(`FAILED (${fetchErr.message})`);
+        grandTotalErrors++;
+        continue;
+      }
       grandTotalFetched += stateRows.length;
 
       if (stateRows.length === 0) {

@@ -1,0 +1,3 @@
+# Local development secret for testing with `cf dev`
+# Fine-grained GitHub PAT scoped to ashutoshprajapat29/Agmarknet-AutoDataSync with Actions (Read and write)
+GITHUB_DISPATCH_TOKEN=github_pat_your_token_here

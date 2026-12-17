@@ -2,18 +2,9 @@ name: Agmarknet Mandi Sync
 
 on:
   schedule:
-    # -- Daily Checkpoints in IST (Calibrated for ~7.7h-9.3h GitHub Actions cron queue latency) --
-    # Wave 1: 06:48 AM IST (01:18 UTC) -> Executes ~02:00 PM - 03:00 PM IST (Midday arrivals)
-    - cron: '18 1 * * *'
-    # Wave 2: 07:48 AM IST (02:18 UTC) -> Executes ~04:00 PM - 05:00 PM IST (Afternoon active auctions)
-    - cron: '18 2 * * *'
-    # Wave 3: 08:52 AM IST (03:22 UTC) -> Executes ~05:00 PM - 06:00 PM IST (5 PM mandi upload peak)
-    - cron: '22 3 * * *'
-    # Wave 4: 09:34 AM IST (04:04 UTC) -> Executes ~06:00 PM - 07:00 PM IST (Evening auctions)
-    - cron: '4 4 * * *'
-    # Wave 5: 11:12 AM IST (05:42 UTC) -> Executes ~08:00 PM - 09:00 PM IST (Night returns consolidation)
-    - cron: '42 5 * * *'
-    # Wave 6: 08:42 PM IST (15:12 UTC) -> Executes ~04:00 AM - 04:45 AM IST (+1d) [Post-8:30 PM safe if on time; <6 AM rollover fetches previous day EOD]
+    # -- Safety-net fallback only: primary 6 daily IST waves (13:15, 15:15, 17:15, 18:15, 20:15, 23:15 IST)
+    # are triggered deterministically via Cloudflare Cron Dispatcher -> workflow_dispatch.
+    # 08:42 PM IST (15:12 UTC) -> Backup EOD sweep (<6 AM rollover fetches previous day EOD if delayed past midnight)
     - cron: '12 15 * * *'
 
   workflow_dispatch:

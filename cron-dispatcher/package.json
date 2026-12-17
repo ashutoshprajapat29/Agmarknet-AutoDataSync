@@ -1,0 +1,19 @@
+{
+  "name": "khetiq-mandi-cron-dispatcher",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "types": "cf workers types",
+    "build": "cf build",
+    "dry-run": "cf deploy --dry-run",
+    "deploy": "cf deploy",
+    "dev": "cf dev"
+  },
+  "devDependencies": {
+    "@cloudflare/config": "^0.18.0",
+    "@cloudflare/vite-plugin": "^2.0.0-beta.v.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  }
+}

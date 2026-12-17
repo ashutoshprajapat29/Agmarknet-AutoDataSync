@@ -15,31 +15,45 @@ const { getSolvedCaptcha } = require("./captcha");
  */
 async function loadFilterMetadata() {
   const filterUrl = "https://api.agmarknet.gov.in/v1/daily-price-arrival/filters";
-  const resp = await axios.get(filterUrl, {
-    headers: AGMARKNET_HEADERS,
-    timeout: 30000,
-  });
+  let lastErr = null;
 
-  const json = resp.data;
-  if (!json?.data?.district_data || !json?.data?.market_data) {
-    throw new Error("Invalid filter metadata response received from Agmarknet.");
-  }
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const resp = await axios.get(filterUrl, {
+        headers: AGMARKNET_HEADERS,
+        timeout: 30000,
+      });
 
-  const districtNameById = new Map();
-  for (const d of json.data.district_data) {
-    districtNameById.set(d.id, (d.district_name || "").trim());
-  }
+      const json = resp.data;
+      if (!json?.data?.district_data || !json?.data?.market_data) {
+        throw new Error("Invalid filter metadata response received from Agmarknet.");
+      }
 
-  // Key: `${state_id}_${market_name_lowercase}` -> district_name
-  const marketToDistrict = new Map();
-  for (const m of json.data.market_data) {
-    if (m.mkt_name) {
-      const key = `${m.state_id}_${m.mkt_name.trim().toLowerCase()}`;
-      marketToDistrict.set(key, districtNameById.get(m.district_id) || "");
+      const districtNameById = new Map();
+      for (const d of json.data.district_data) {
+        districtNameById.set(d.id, (d.district_name || "").trim());
+      }
+
+      // Key: `${state_id}_${market_name_lowercase}` -> district_name
+      const marketToDistrict = new Map();
+      for (const m of json.data.market_data) {
+        if (m.mkt_name) {
+          const key = `${m.state_id}_${m.mkt_name.trim().toLowerCase()}`;
+          marketToDistrict.set(key, districtNameById.get(m.district_id) || "");
+        }
+      }
+
+      return { marketToDistrict, districtNameById };
+    } catch (err) {
+      lastErr = err;
+      if (attempt < 3) {
+        console.warn(`   ⚠️ Filter metadata attempt ${attempt}/3 failed (${err.message}); retrying...`);
+        await new Promise((r) => setTimeout(r, 1500 * attempt));
+      }
     }
   }
 
-  return { marketToDistrict, districtNameById };
+  throw lastErr;
 }
 
 /**
@@ -70,8 +84,7 @@ async function fetchStatePrices(stateObj, dateStr, marketToDistrict, ai) {
     } catch (err) {
       retries--;
       if (retries === 0) {
-        console.warn(`      ⚠️ Failed fetching ${stateObj.name} for ${dateStr}: ${err.message}`);
-        return [];
+        throw new Error(`Failed fetching ${stateObj.name} for ${dateStr}: ${err.message}`);
       }
       await new Promise((r) => setTimeout(r, 1500));
     }
