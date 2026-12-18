@@ -1,0 +1,54 @@
+name: Daily Mandi Cleanup
+
+on:
+  schedule:
+    # 02:00 AM IST (20:30 UTC daily)
+    # Note: GitHub Actions cron may be delayed a few hours, which is acceptable for retention cleanup.
+    - cron: '30 20 * * *'
+
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run only (log eligible row counts without deleting)'
+        type: boolean
+        required: false
+        default: true
+      priority_days:
+        description: 'Retention window in days for 10 priority states (default: 30)'
+        required: false
+        default: '30'
+      other_days:
+        description: 'Retention window in days for non-priority states (default: 7)'
+        required: false
+        default: '7'
+
+concurrency:
+  group: mandi-cleanup-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Execute Mandi Retention Cleanup
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          PRIORITY_RETENTION_DAYS: ${{ github.event.inputs.priority_days || '30' }}
+          OTHER_RETENTION_DAYS: ${{ github.event.inputs.other_days || '7' }}
+        run: node src/cleanup.js

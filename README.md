@@ -41,9 +41,11 @@ The **6 primary daily waves** are triggered by the Cloudflare Worker `khetiq-man
 | **Wave 6** | Cloudflare Worker | `45 17 * * *` | **11:15 PM IST** | Final EOD freeze before midnight rollover |
 | **Safety Net** | GitHub Actions (`sync.yml`) | `12 15 * * *` | **08:42 PM IST** *(often delayed)* | Backup EOD sweep (<6 AM rollover fetches previous day) |
 
+| **Daily Cleanup** | GitHub Actions (`cleanup.yml`) | `30 20 * * *` | **02:00 AM IST** *(may delay a few hours)* | Tiered retention purge (30d priority, 7d others) |
+
 > **Verified (2026-12-18):** All 6/6 Cloudflare Worker cron invocations fired at `:45:59Z`, completed at `:46:01Z` (`outcome: ok`, HTTP `204`, `1.2–2.0s` wall time), and triggered 6/6 successful `workflow_dispatch` GitHub Actions runs on `sync.yml`. The GitHub Actions fallback `schedule` run was delayed ~4.5h (`19:43:05Z` / `01:13 AM IST` Dec 19), confirming the benefit of the Cloudflare dispatcher.
 
-A monthly keepalive workflow (`.github/workflows/keepalive.yml`, `0 0 1 * *`) prevents GitHub from automatically disabling the scheduled fallback workflow.
+A monthly keepalive workflow (`.github/workflows/keepalive.yml`, `0 0 1 * *`) prevents GitHub from automatically disabling scheduled workflows.
 
 ---
 
@@ -132,6 +134,18 @@ You can trigger a manual sync directly from the GitHub web UI:
 
 ---
 
+## Daily Retention Cleanup (`cleanup.yml` / `src/cleanup.js`)
+
+Replaces the Firebase Cloud Scheduler `cleanupOldMandiRecords` job using the same existing `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` repository secrets:
+
+- **Priority states (10 states from `CORE_NORTHERN_STATES`):** retain last **30 days**.
+- **All other states** (built-in list + legacy aliases + `get_states` RPC): retain last **7 days**.
+- Computes cutoffs in **IST** and deletes date-by-date per state to prevent PostgREST timeouts.
+- Scheduled daily at `30 20 * * *` UTC (**02:00 AM IST**).
+- Manual runs in **Actions → Daily Mandi Cleanup → Run workflow** default to `dry_run: true` so you can preview eligible row counts before deleting.
+
+---
+
 ## Local Development & Testing
 
 ```bash
@@ -147,4 +161,8 @@ npm run test:captcha
 
 # 4. Run local sync for today
 npm start
+
+# 5. Preview / run retention cleanup
+npm run cleanup:dry-run
+npm run cleanup
 ```

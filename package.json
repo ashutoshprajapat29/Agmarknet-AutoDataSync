@@ -5,7 +5,9 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "test:captcha": "node src/captcha.js"
+    "test:captcha": "node src/captcha.js",
+    "cleanup": "node src/cleanup.js",
+    "cleanup:dry-run": "node src/cleanup.js --dry-run"
   },
   "engines": {
     "node": ">=20"
