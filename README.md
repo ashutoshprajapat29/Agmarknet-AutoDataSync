@@ -2,19 +2,21 @@
 
 Autonomous, serverless data pipeline that extracts live commodity daily prices and arrivals from the Indian Government's **Agmarknet 2.0 Portal** (`api.agmarknet.gov.in`) and synchronizes them into Supabase for **KhetiQ**.
 
-Runs 100% free on **GitHub Actions** with AI-assisted CAPTCHA solving powered by Google's **Gemini 3.1 Flash Lite**.
+Runs on **GitHub Actions** (triggered deterministically by a **Cloudflare Workers Cron Dispatcher** to bypass GitHub's congested `on: schedule` queue) with hybrid CAPTCHA solving (instant plaintext audio endpoint with Google **Gemini 3.1 Flash Lite** vision fallback).
 
 ---
 
 ## Architecture Overview
 
 ```
-Agmarknet 2.0 API Gateway
-  │ (Protected by alphanumeric CAPTCHA)
+Cloudflare Workers Cron Dispatcher (`cron-dispatcher/`)
+  │ Cron: `45 7,9,11,12,14,17 * * *` (UTC)
+  │ Sends authenticated `workflow_dispatch` POST (~1 min past trigger)
   ▼
-GitHub Actions Cron Runner
-  │ 1. Fetches CAPTCHA challenge
-  │ 2. Solves via Gemini 3.1 Flash Lite (~2.1s)
+GitHub Actions Runner (`sync.yml` on `ashutoshprajapat29/Agmarknet-AutoDataSync`)
+  │ (+ 1 daily `on: schedule` fallback cron: `12 15 * * *` UTC)
+  │ 1. Fetches CAPTCHA challenge from Agmarknet 2.0 API Gateway
+  │ 2. Solves via audio accessibility endpoint, falling back to Gemini 3.1 Flash Lite
   │ 3. Fetches priority state price & arrival data
   ▼
 Supabase Database (`mandi_prices`)
@@ -27,16 +29,21 @@ KhetiQ Web & Android App
 
 ## Sync Schedule (IST)
 
-The workflow runs **6 times daily** (with UTC cron triggers offset by ~7.7–9.3h to compensate for GitHub Actions cron queue latency so runs land during peak APMC upload windows in IST):
+The **6 primary daily waves** are triggered by the Cloudflare Worker `khetiq-mandi-cron-dispatcher` using a single UTC cron expression (`45 7,9,11,12,14,17 * * *`). A single GitHub Actions `on: schedule` cron remains enabled as a safety-net fallback.
 
-| Sync Window | UTC Cron | Cron Time (IST) | Expected Execution (IST) | APMC Phase / Purpose |
+| Sync Window | Trigger Source | UTC Cron | Scheduled Time (IST) | APMC Phase / Purpose |
 | :--- | :--- | :--- | :--- | :--- |
-| **Wave 1** | `18 1 * * *` | `06:48 AM IST` | **~02:00 – 03:00 PM IST** | Midday arrivals & early prices |
-| **Wave 2** | `18 2 * * *` | `07:48 AM IST` | **~04:00 – 05:00 PM IST** | Afternoon active auctions |
-| **Wave 3** | `22 3 * * *` | `08:52 AM IST` | **~05:00 – 06:00 PM IST** | 5 PM mandi data upload peak |
-| **Wave 4** | `4 4 * * *` | `09:34 AM IST` | **~06:00 – 07:00 PM IST** | Evening auction closing rates |
-| **Wave 5** | `42 5 * * *` | `11:12 AM IST` | **~08:00 – 09:00 PM IST** | Night returns & consolidation |
-| **Wave 6** | `12 15 * * *` | `08:42 PM IST` | **~04:00 – 04:45 AM IST (+1d)** | Final EOD reconciliation & freeze (after 8:30 PM if on time; <6 AM rollover fetches previous day) |
+| **Wave 1** | Cloudflare Worker | `45 7 * * *` | **01:15 PM IST** | Midday arrivals & early prices |
+| **Wave 2** | Cloudflare Worker | `45 9 * * *` | **03:15 PM IST** | Afternoon active auctions |
+| **Wave 3** | Cloudflare Worker | `45 11 * * *` | **05:15 PM IST** | 5 PM mandi data upload peak |
+| **Wave 4** | Cloudflare Worker | `45 12 * * *` | **06:15 PM IST** | Evening auction closing rates |
+| **Wave 5** | Cloudflare Worker | `45 14 * * *` | **08:15 PM IST** | Night returns & consolidation |
+| **Wave 6** | Cloudflare Worker | `45 17 * * *` | **11:15 PM IST** | Final EOD freeze before midnight rollover |
+| **Safety Net** | GitHub Actions (`sync.yml`) | `12 15 * * *` | **08:42 PM IST** *(often delayed)* | Backup EOD sweep (<6 AM rollover fetches previous day) |
+
+> **Verified (2026-12-18):** All 6/6 Cloudflare Worker cron invocations fired at `:45:59Z`, completed at `:46:01Z` (`outcome: ok`, HTTP `204`, `1.2–2.0s` wall time), and triggered 6/6 successful `workflow_dispatch` GitHub Actions runs on `sync.yml`. The GitHub Actions fallback `schedule` run was delayed ~4.5h (`19:43:05Z` / `01:13 AM IST` Dec 19), confirming the benefit of the Cloudflare dispatcher.
+
+A monthly keepalive workflow (`.github/workflows/keepalive.yml`, `0 0 1 * *`) prevents GitHub from automatically disabling the scheduled fallback workflow.
 
 ---
 
@@ -81,6 +88,33 @@ git branch -M main
 git remote add origin https://github.com/<YOUR_USERNAME>/khetiq-mandi-sync.git
 git push -u origin main
 ```
+
+### 4. Deploy the Cloudflare Workers Cron Dispatcher (`cron-dispatcher/`)
+The Worker in `cron-dispatcher/` (`khetiq-mandi-cron-dispatcher`) uses the `cf` CLI and typed `cloudflare.config.ts` with Workers Logs & Traces enabled (`headSamplingRate: 1`).
+
+1. **Create a fine-grained GitHub PAT** scoped to `ashutoshprajapat29/Agmarknet-AutoDataSync` with **Actions: Read and write** permission.
+2. **Configure local dev secret** (for `cf dev`):
+   ```bash
+   cd cron-dispatcher
+   cp .dev.vars.example .dev.vars
+   # Set GITHUB_DISPATCH_TOKEN=<your_pat>
+   ```
+3. **Install, verify, and deploy:**
+   ```bash
+   npm install
+   npm run build
+   npm run dry-run
+   npm run deploy
+   ```
+   *(To update only the `GITHUB_DISPATCH_TOKEN` secret on Cloudflare without changing config, pass `--secrets-file .dev.vars` to `cf deploy`, or run `npx wrangler secret put GITHUB_DISPATCH_TOKEN --name khetiq-mandi-cron-dispatcher`.)*
+4. **Live monitoring:** Each scheduled invocation emits structured JSON logs (`event: "workflow_dispatched"` with HTTP `204` on success, or `event: "dispatch_failed"` / `"dispatch_error"` on failure). Inspect via Cloudflare Workers Observability or `npx wrangler tail khetiq-mandi-cron-dispatcher`.
+
+Configured bindings in `cron-dispatcher/cloudflare.config.ts`:
+- `GITHUB_OWNER`: `ashutoshprajapat29`
+- `GITHUB_REPO`: `Agmarknet-AutoDataSync` (canonical target; `KhetiQ-Mandi_Sync` redirects here)
+- `GITHUB_WORKFLOW_ID`: `sync.yml`
+- `GITHUB_REF`: `main`
+- `GITHUB_DISPATCH_TOKEN`: Cloudflare secret (`secret_text`)
 
 ---
 
